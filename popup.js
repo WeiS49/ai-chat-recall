@@ -21,19 +21,30 @@ const elements = {
   platformBadge: document.getElementById('platformBadge'),
   titleInput: document.getElementById('titleInput'),
   tagsInput: document.getElementById('tagsInput'),
+  quickTags: document.getElementById('quickTags'),
   saveBtn: document.getElementById('saveBtn'),
   searchInput: document.getElementById('searchInput'),
+  activeFilter: document.getElementById('activeFilter'),
+  filterLabel: document.getElementById('filterLabel'),
+  clearFilter: document.getElementById('clearFilter'),
   bookmarksList: document.getElementById('bookmarksList'),
   emptyState: document.getElementById('emptyState'),
   exportBtn: document.getElementById('exportBtn'),
   importBtn: document.getElementById('importBtn'),
-  fileInput: document.getElementById('fileInput')
+  fileInput: document.getElementById('fileInput'),
+  manageTagsBtn: document.getElementById('manageTagsBtn'),
+  tagModal: document.getElementById('tagModal'),
+  closeModal: document.getElementById('closeModal'),
+  tagList: document.getElementById('tagList'),
+  noTags: document.getElementById('noTags')
 };
 
 // State
 let currentTab = null;
 let currentPlatform = null;
 let bookmarks = [];
+let activeTagFilter = null;
+let selectedQuickTags = new Set();
 
 // Initialize
 document.addEventListener('DOMContentLoaded', init);
@@ -42,6 +53,7 @@ async function init() {
   await loadBookmarks();
   await checkCurrentTab();
   setupEventListeners();
+  renderQuickTags();
   renderBookmarks();
 }
 
@@ -54,6 +66,26 @@ async function loadBookmarks() {
 // Save bookmarks to storage
 async function saveBookmarks() {
   await chrome.storage.local.set({ bookmarks });
+}
+
+// Get all unique tags with counts
+function getAllTags() {
+  const tagCounts = {};
+  bookmarks.forEach(b => {
+    b.tags.forEach(tag => {
+      tagCounts[tag] = (tagCounts[tag] || 0) + 1;
+    });
+  });
+  return tagCounts;
+}
+
+// Get most used tags (top 5)
+function getTopTags(limit = 5) {
+  const tagCounts = getAllTags();
+  return Object.entries(tagCounts)
+    .sort((a, b) => b[1] - a[1])
+    .slice(0, limit)
+    .map(([tag]) => tag);
 }
 
 // Check current tab and show appropriate UI
@@ -85,9 +117,54 @@ async function checkCurrentTab() {
 function setupEventListeners() {
   elements.saveBtn.addEventListener('click', handleSave);
   elements.searchInput.addEventListener('input', handleSearch);
+  elements.clearFilter.addEventListener('click', clearTagFilter);
   elements.exportBtn.addEventListener('click', handleExport);
   elements.importBtn.addEventListener('click', () => elements.fileInput.click());
   elements.fileInput.addEventListener('change', handleImport);
+  elements.manageTagsBtn.addEventListener('click', openTagModal);
+  elements.closeModal.addEventListener('click', closeTagModal);
+  elements.tagModal.addEventListener('click', (e) => {
+    if (e.target === elements.tagModal) closeTagModal();
+  });
+}
+
+// Render quick tags for selection
+function renderQuickTags() {
+  const topTags = getTopTags();
+  elements.quickTags.replaceChildren();
+
+  if (topTags.length === 0) return;
+
+  topTags.forEach(tag => {
+    const btn = document.createElement('button');
+    btn.className = 'quick-tag';
+    btn.textContent = tag;
+    btn.addEventListener('click', () => toggleQuickTag(tag, btn));
+    elements.quickTags.appendChild(btn);
+  });
+}
+
+// Toggle quick tag selection
+function toggleQuickTag(tag, btn) {
+  if (selectedQuickTags.has(tag)) {
+    selectedQuickTags.delete(tag);
+    btn.classList.remove('selected');
+  } else {
+    selectedQuickTags.add(tag);
+    btn.classList.add('selected');
+  }
+  updateTagsInput();
+}
+
+// Update tags input with selected quick tags
+function updateTagsInput() {
+  const currentTags = elements.tagsInput.value
+    .split(',')
+    .map(t => t.trim())
+    .filter(t => t && !selectedQuickTags.has(t));
+
+  const allTags = [...selectedQuickTags, ...currentTags];
+  elements.tagsInput.value = allTags.join(', ');
 }
 
 // Handle save bookmark
@@ -122,10 +199,15 @@ async function handleSave() {
 
   await saveBookmarks();
   renderBookmarks();
+  renderQuickTags();
 
-  // Clear inputs
+  // Clear inputs and selections
   elements.titleInput.value = '';
   elements.tagsInput.value = '';
+  selectedQuickTags.clear();
+  elements.quickTags.querySelectorAll('.quick-tag').forEach(btn => {
+    btn.classList.remove('selected');
+  });
 
   // Visual feedback
   elements.saveBtn.textContent = 'Saved!';
@@ -136,7 +218,25 @@ async function handleSave() {
 
 // Handle search
 function handleSearch() {
+  activeTagFilter = null;
+  elements.activeFilter.classList.add('hidden');
   renderBookmarks(elements.searchInput.value.trim().toLowerCase());
+}
+
+// Filter by tag (click on tag)
+function filterByTag(tag) {
+  activeTagFilter = tag;
+  elements.searchInput.value = '';
+  elements.activeFilter.classList.remove('hidden');
+  elements.filterLabel.textContent = `Filter: ${tag}`;
+  renderBookmarks();
+}
+
+// Clear tag filter
+function clearTagFilter() {
+  activeTagFilter = null;
+  elements.activeFilter.classList.add('hidden');
+  renderBookmarks();
 }
 
 // Create a bookmark list item using safe DOM methods
@@ -160,17 +260,21 @@ function createBookmarkItem(bookmark) {
   const tagsDiv = document.createElement('div');
   tagsDiv.className = 'bookmark-tags';
 
-  // Platform tag
+  // Platform tag (not clickable for filter)
   const platformTag = document.createElement('span');
-  platformTag.className = 'tag';
+  platformTag.className = 'tag platform-tag';
   platformTag.textContent = bookmark.platform;
   tagsDiv.appendChild(platformTag);
 
-  // User tags
+  // User tags (clickable for filter)
   bookmark.tags.forEach(tag => {
     const tagSpan = document.createElement('span');
     tagSpan.className = 'tag';
     tagSpan.textContent = tag;
+    tagSpan.addEventListener('click', (e) => {
+      e.stopPropagation();
+      filterByTag(tag);
+    });
     tagsDiv.appendChild(tagSpan);
   });
 
@@ -185,6 +289,10 @@ function createBookmarkItem(bookmark) {
   copyBtn.className = 'action-btn copy-btn';
   copyBtn.title = 'Copy link';
   copyBtn.textContent = '📋';
+  copyBtn.addEventListener('click', (e) => {
+    e.stopPropagation();
+    handleCopy(bookmark.url);
+  });
   actionsDiv.appendChild(copyBtn);
 
   // Delete button
@@ -192,31 +300,34 @@ function createBookmarkItem(bookmark) {
   deleteBtn.className = 'action-btn delete-btn';
   deleteBtn.title = 'Delete';
   deleteBtn.textContent = '🗑️';
+  deleteBtn.addEventListener('click', (e) => {
+    e.stopPropagation();
+    handleDelete(bookmark.id);
+  });
   actionsDiv.appendChild(deleteBtn);
 
   metaDiv.appendChild(actionsDiv);
   li.appendChild(metaDiv);
 
-  // Add click handler
-  li.addEventListener('click', (e) => {
-    if (e.target.classList.contains('copy-btn')) {
-      handleCopy(bookmark.url);
-    } else if (e.target.classList.contains('delete-btn')) {
-      handleDelete(bookmark.id);
-    } else {
-      chrome.tabs.create({ url: bookmark.url });
-    }
+  // Click to open
+  li.addEventListener('click', () => {
+    chrome.tabs.create({ url: bookmark.url });
   });
 
   return li;
 }
 
 // Render bookmarks list using safe DOM methods
-function renderBookmarks(filter = '') {
+function renderBookmarks(searchFilter = '') {
   const filtered = bookmarks.filter(b => {
-    if (!filter) return true;
-    const matchTitle = b.title.toLowerCase().includes(filter);
-    const matchTags = b.tags.some(t => t.toLowerCase().includes(filter));
+    // Tag filter takes priority
+    if (activeTagFilter) {
+      return b.tags.includes(activeTagFilter);
+    }
+    // Search filter
+    if (!searchFilter) return true;
+    const matchTitle = b.title.toLowerCase().includes(searchFilter);
+    const matchTags = b.tags.some(t => t.toLowerCase().includes(searchFilter));
     return matchTitle || matchTags;
   });
 
@@ -225,9 +336,13 @@ function renderBookmarks(filter = '') {
 
   if (filtered.length === 0) {
     elements.emptyState.classList.remove('hidden');
-    elements.emptyState.textContent = filter
-      ? 'No bookmarks match your search.'
-      : 'No bookmarks yet. Save your first conversation!';
+    if (activeTagFilter) {
+      elements.emptyState.textContent = `No bookmarks with tag "${activeTagFilter}".`;
+    } else if (searchFilter) {
+      elements.emptyState.textContent = 'No bookmarks match your search.';
+    } else {
+      elements.emptyState.textContent = 'No bookmarks yet. Save your first conversation!';
+    }
     return;
   }
 
@@ -243,7 +358,6 @@ function renderBookmarks(filter = '') {
 // Handle copy link
 async function handleCopy(url) {
   await navigator.clipboard.writeText(url);
-  // Could add visual feedback here
 }
 
 // Handle delete
@@ -251,6 +365,7 @@ async function handleDelete(id) {
   bookmarks = bookmarks.filter(b => b.id !== id);
   await saveBookmarks();
   renderBookmarks(elements.searchInput.value.trim().toLowerCase());
+  renderQuickTags();
 }
 
 // Handle export
@@ -277,17 +392,130 @@ async function handleImport(e) {
     const data = JSON.parse(text);
 
     if (data.bookmarks && Array.isArray(data.bookmarks)) {
-      // Merge with existing, avoiding duplicates by URL
       const existingUrls = new Set(bookmarks.map(b => b.url));
       const newBookmarks = data.bookmarks.filter(b => !existingUrls.has(b.url));
       bookmarks = [...newBookmarks, ...bookmarks];
       await saveBookmarks();
       renderBookmarks();
+      renderQuickTags();
     }
   } catch (err) {
     console.error('Import failed:', err);
   }
 
-  // Reset file input
   e.target.value = '';
+}
+
+// Open tag management modal
+function openTagModal() {
+  elements.tagModal.classList.remove('hidden');
+  renderTagList();
+}
+
+// Close tag management modal
+function closeTagModal() {
+  elements.tagModal.classList.add('hidden');
+}
+
+// Render tag list in modal
+function renderTagList() {
+  const tagCounts = getAllTags();
+  const sortedTags = Object.entries(tagCounts).sort((a, b) => b[1] - a[1]);
+
+  elements.tagList.replaceChildren();
+
+  if (sortedTags.length === 0) {
+    elements.noTags.classList.remove('hidden');
+    return;
+  }
+
+  elements.noTags.classList.add('hidden');
+
+  sortedTags.forEach(([tag, count]) => {
+    const item = document.createElement('div');
+    item.className = 'tag-item';
+
+    const nameSpan = document.createElement('span');
+    nameSpan.className = 'tag-item-name';
+    nameSpan.textContent = tag;
+    item.appendChild(nameSpan);
+
+    const countSpan = document.createElement('span');
+    countSpan.className = 'tag-item-count';
+    countSpan.textContent = `${count}`;
+    item.appendChild(countSpan);
+
+    const actionsDiv = document.createElement('div');
+    actionsDiv.className = 'tag-item-actions';
+
+    // Rename button
+    const renameBtn = document.createElement('button');
+    renameBtn.className = 'tag-action-btn';
+    renameBtn.title = 'Rename';
+    renameBtn.textContent = '✏️';
+    renameBtn.addEventListener('click', () => handleRenameTag(tag));
+    actionsDiv.appendChild(renameBtn);
+
+    // Delete button
+    const deleteBtn = document.createElement('button');
+    deleteBtn.className = 'tag-action-btn';
+    deleteBtn.title = 'Delete';
+    deleteBtn.textContent = '🗑️';
+    deleteBtn.addEventListener('click', () => handleDeleteTag(tag));
+    actionsDiv.appendChild(deleteBtn);
+
+    item.appendChild(actionsDiv);
+    elements.tagList.appendChild(item);
+  });
+}
+
+// Handle rename tag
+async function handleRenameTag(oldTag) {
+  const newTag = prompt(`Rename "${oldTag}" to:`, oldTag);
+  if (!newTag || newTag.trim() === '' || newTag.trim() === oldTag) return;
+
+  const trimmedNew = newTag.trim();
+
+  // Update all bookmarks with this tag
+  bookmarks.forEach(b => {
+    const index = b.tags.indexOf(oldTag);
+    if (index >= 0) {
+      // Check if new tag already exists to avoid duplicates
+      if (!b.tags.includes(trimmedNew)) {
+        b.tags[index] = trimmedNew;
+      } else {
+        // Remove old tag if new tag already exists (merge)
+        b.tags.splice(index, 1);
+      }
+    }
+  });
+
+  await saveBookmarks();
+  renderTagList();
+  renderQuickTags();
+  renderBookmarks();
+}
+
+// Handle delete tag
+async function handleDeleteTag(tag) {
+  if (!confirm(`Delete tag "${tag}" from all bookmarks?`)) return;
+
+  // Remove tag from all bookmarks
+  bookmarks.forEach(b => {
+    const index = b.tags.indexOf(tag);
+    if (index >= 0) {
+      b.tags.splice(index, 1);
+    }
+  });
+
+  await saveBookmarks();
+  renderTagList();
+  renderQuickTags();
+
+  // Clear filter if deleting the active filter tag
+  if (activeTagFilter === tag) {
+    clearTagFilter();
+  } else {
+    renderBookmarks();
+  }
 }

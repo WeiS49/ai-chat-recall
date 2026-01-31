@@ -12,6 +12,7 @@
     <header class="header">
       <h1>Gemini Recall</h1>
       <div class="header-actions">
+        <button id="manageTagsBtn" class="icon-btn" title="Manage Tags">🏷️</button>
         <button id="exportBtn" class="icon-btn" title="Export">📤</button>
         <button id="importBtn" class="icon-btn" title="Import">📥</button>
       </div>
@@ -22,6 +23,8 @@
       <div class="platform-badge" id="platformBadge">gemini</div>
       <input type="text" id="titleInput" class="input" placeholder="Conversation title...">
       <input type="text" id="tagsInput" class="input" placeholder="Tags (comma separated)">
+      <!-- Quick Tags -->
+      <div id="quickTags" class="quick-tags"></div>
       <button id="saveBtn" class="btn btn-primary">Save Bookmark</button>
     </section>
 
@@ -30,9 +33,14 @@
       <p>Navigate to Gemini, ChatGPT, or Claude to save a conversation.</p>
     </section>
 
-    <!-- Search -->
+    <!-- Search & Filter -->
     <section class="search-section">
       <input type="text" id="searchInput" class="input" placeholder="Search bookmarks...">
+      <!-- Active Filter -->
+      <div id="activeFilter" class="active-filter hidden">
+        <span id="filterLabel"></span>
+        <button id="clearFilter" class="clear-filter">✕</button>
+      </div>
     </section>
 
     <!-- Bookmarks List -->
@@ -40,6 +48,20 @@
       <ul id="bookmarksList" class="bookmarks-list"></ul>
       <p id="emptyState" class="empty-state hidden">No bookmarks yet. Save your first conversation!</p>
     </section>
+  </div>
+
+  <!-- Tag Management Modal -->
+  <div id="tagModal" class="modal hidden">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h2>Manage Tags</h2>
+        <button id="closeModal" class="close-btn">✕</button>
+      </div>
+      <div class="modal-body">
+        <div id="tagList" class="tag-list"></div>
+        <p id="noTags" class="no-tags hidden">No tags yet.</p>
+      </div>
+    </div>
   </div>
 
   <!-- Hidden file input for import -->
