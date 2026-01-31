@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Gemini Recall</title>
+  <link rel="stylesheet" href="popup.css">
+</head>
+<body>
+  <div class="container">
+    <!-- Header -->
+    <header class="header">
+      <h1>Gemini Recall</h1>
+      <div class="header-actions">
+        <button id="exportBtn" class="icon-btn" title="Export">📤</button>
+        <button id="importBtn" class="icon-btn" title="Import">📥</button>
+      </div>
+    </header>
+
+    <!-- Save Form (shown when on supported page) -->
+    <section id="saveSection" class="save-section hidden">
+      <div class="platform-badge" id="platformBadge">gemini</div>
+      <input type="text" id="titleInput" class="input" placeholder="Conversation title...">
+      <input type="text" id="tagsInput" class="input" placeholder="Tags (comma separated)">
+      <button id="saveBtn" class="btn btn-primary">Save Bookmark</button>
+    </section>
+
+    <!-- Not Supported Message -->
+    <section id="notSupported" class="not-supported hidden">
+      <p>Navigate to Gemini, ChatGPT, or Claude to save a conversation.</p>
+    </section>
+
+    <!-- Search -->
+    <section class="search-section">
+      <input type="text" id="searchInput" class="input" placeholder="Search bookmarks...">
+    </section>
+
+    <!-- Bookmarks List -->
+    <section class="bookmarks-section">
+      <ul id="bookmarksList" class="bookmarks-list"></ul>
+      <p id="emptyState" class="empty-state hidden">No bookmarks yet. Save your first conversation!</p>
+    </section>
+  </div>
+
+  <!-- Hidden file input for import -->
+  <input type="file" id="fileInput" accept=".json" style="display: none;">
+
+  <script src="popup.js"></script>
+</body>
+</html>
