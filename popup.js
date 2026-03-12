@@ -376,7 +376,7 @@ function handleExport() {
 
   const a = document.createElement('a');
   a.href = url;
-  a.download = `gemini-recall-backup-${new Date().toISOString().split('T')[0]}.json`;
+  a.download = `ai-chat-recall-backup-${new Date().toISOString().split('T')[0]}.json`;
   a.click();
 
   URL.revokeObjectURL(url);

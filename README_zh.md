@@ -1,4 +1,4 @@
-# Gemini Recall
+# AI Chat Recall
 
 一个 Chrome 扩展，用于收藏、标签管理和搜索你的 Gemini、ChatGPT、Claude 对话。
 

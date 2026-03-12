@@ -1,4 +1,4 @@
-# Gemini Recall
+# AI Chat Recall
 
 A Chrome extension to bookmark, tag, and search your AI conversations across Gemini, ChatGPT, and Claude.
 

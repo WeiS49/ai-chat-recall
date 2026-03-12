@@ -1,6 +1,6 @@
 {
   "manifest_version": 3,
-  "name": "Gemini Recall",
+  "name": "AI Chat Recall",
   "version": "0.2.0",
   "description": "Save, tag, and search your Gemini/ChatGPT/Claude conversations locally",
   "permissions": ["activeTab", "storage"],
